@@ -1,3 +1,5 @@
+import { ClipboardBar } from "@/agents/ClipboardBar";
+import { attach } from "@/agents/tmux";
 import React, {
   useRef,
   useEffect,
@@ -103,6 +105,7 @@ import { XTERM_FALLBACK } from "./fallback";
 import { t } from "@/i18n";
 
 interface TerminalProps {
+  attachTarget?: string;
   host: SSHHost;
   hostConfig: TerminalHostConfig & { terminalConfig?: Partial<TerminalConfig> };
   /** Session tab type, for what it needs from the transport. */
@@ -146,6 +149,7 @@ const TerminalComponent = forwardRef<TerminalHandle, TerminalProps>(
     {
       host,
       hostConfig,
+      attachTarget,
       type,
       origin,
       protocol,
@@ -603,15 +607,21 @@ const TerminalComponent = forwardRef<TerminalHandle, TerminalProps>(
       const kind = startupPending.current;
       if (!hasReceivedData || !kind) return;
       startupPending.current = null;
-      const timer = setTimeout(
-        () =>
-          void (kind === "resume"
-            ? resumeShellRef.current()
-            : runStartupRef.current()),
-        300,
-      );
+      const timer = setTimeout(() => {
+        if (attachTarget) {
+          // Both initial connections and new SSH shells after a network loss
+          // must target the original tmux session. Never run autoTmux here.
+          if (transportRef.current === "local") {
+            connRef.current?.sendNow(attach(attachTarget) + "\r");
+          }
+          return;
+        }
+        void (kind === "resume"
+          ? resumeShellRef.current()
+          : runStartupRef.current());
+      }, 300);
       return () => clearTimeout(timer);
-    }, [hasReceivedData]);
+    }, [hasReceivedData, attachTarget]);
     const failed = state.status === "failed" ? state : null;
 
     // Once the shell showed output, the view stays up through reconnects.
@@ -928,6 +938,9 @@ const TerminalComponent = forwardRef<TerminalHandle, TerminalProps>(
                     onClose={closeSearch}
                   />
                 ) : null}
+                {attachTarget && isVisible && isConnected && !isDialogOpen ? (
+                  <ClipboardBar terminal={nativeRef} />
+                ) : null}
                 {suggestionsOn && isVisible && isConnected ? (
                   <SuggestionStrip
                     tracker={tracker}
@@ -1002,7 +1015,7 @@ const TerminalComponent = forwardRef<TerminalHandle, TerminalProps>(
             >
               <ConnectionError
                 failure={failed.failure}
-                switchTo={switchTo}
+                switchTo={attachTarget ? undefined : switchTo}
                 onRetry={() => void conn.retry()}
                 onSwitch={switchOrigin}
                 onClose={onClose}

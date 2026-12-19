@@ -1,6 +1,7 @@
 import ExpoModulesCore
 import Foundation
 import WebKit
+import TermixTailnet
 
 struct NetRequest: Record {
   @Field var url: String = ""
@@ -38,6 +39,30 @@ public class TermixNetModule: Module {
     Name("TermixNet")
 
     Events("onStream", "onSocket")
+
+    // The embedded client owns its device identity. A status check on a
+    // fresh install must never initiate registration or open a browser.
+    AsyncFunction("agentsTailnet") { (start: Bool) throws -> String in
+      let fm = FileManager.default
+      let support = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                               appropriateFor: nil, create: true)
+      var directory = support.appendingPathComponent("AgentsTailnet", isDirectory: true)
+      if !start && !fm.fileExists(atPath: directory.path) {
+        return #"{"State":"Login"}"#
+      }
+      try fm.createDirectory(at: directory, withIntermediateDirectories: true,
+                             attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try directory.setResourceValues(values)
+      return directory.path.withCString { path in
+        guard let result = TermixTailnetStatus(UnsafeMutablePointer(mutating: path)) else {
+          return #"{"State":"Unavailable"}"#
+        }
+        defer { free(result) }
+        return String(cString: result)
+      }
+    }
 
     // iOS sends certificates only from its own session, so JS routes
     // requests, streams and sockets through it when an account has one.

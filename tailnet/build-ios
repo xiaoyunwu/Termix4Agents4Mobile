@@ -1,0 +1,27 @@
+#!/bin/bash
+# Run before pod install. Each SDK gets its own Go archive and module map.
+set -euo pipefail
+cd "$(dirname "$0")"
+out="$PWD/../modules/termix-net/ios/TermixTailnet.xcframework"
+test -d "$(dirname "$out")" || { echo "Use the prepared Mobile checkout." >&2; exit 1; }
+work=$(mktemp -d)
+args=()
+for sdk in iphoneos iphonesimulator; do
+  mkdir -p "$work/$sdk/headers"
+  target=arm64-apple-ios16.4
+  arch=arm64
+  if [[ $sdk == iphonesimulator ]]; then
+    target="$(uname -m)-apple-ios16.4-simulator"
+    if [[ $(uname -m) == x86_64 ]]; then arch=amd64; fi
+  fi
+  flags="-target $target -isysroot $(xcrun --sdk "$sdk" --show-sdk-path)"
+  file="$work/$sdk/libTermixTailnet.a"
+  GOOS=ios GOARCH=$arch CGO_ENABLED=1 CC="$(xcrun --sdk "$sdk" -f clang)" \
+    CGO_CFLAGS="$flags" CGO_LDFLAGS="$flags" go build -mod=readonly -trimpath -buildmode=c-archive -o "$file" .
+  printf 'char *TermixTailnetStatus(char *dir);\n' >"$work/$sdk/headers/TermixTailnet.h"
+  printf 'module TermixTailnet { header "TermixTailnet.h" export * }\n' >"$work/$sdk/headers/module.modulemap"
+  args+=(-library "$file" -headers "$work/$sdk/headers")
+done
+xcodebuild -create-xcframework "${args[@]}" -output "$work/TermixTailnet.xcframework"
+if [[ -d "$out" ]]; then mv "$out" "$work/previous.xcframework"; fi
+mv "$work/TermixTailnet.xcframework" "$out"

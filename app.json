@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Termix",
+    "name": "Termix4Agents",
     "slug": "termix",
     "version": "2.1.0",
     "orientation": "default",
@@ -13,9 +13,7 @@
       "appleTeamId": "2CPC5YZYFN",
       "supportsTablet": true,
       "bundleIdentifier": "com.karmaa.termix",
-      "entitlements": {
-        "com.apple.developer.networking.multicast": true
-      },
+      "entitlements": {},
       "icon": {
         "dark": "./assets/images/ios-dark.png",
         "light": "./assets/images/icon.png",
@@ -47,19 +45,10 @@
       "bundler": "metro"
     },
     "plugins": [
-      "expo-router",
       [
-        "expo-camera",
+        "expo-router",
         {
-          "cameraPermission": "Scan a host QR code.",
-          "recordAudioAndroid": false
-        }
-      ],
-      "./plugins/withOidcCallbackIntentFilter.js",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/images/notification/notification-icon-xxxhdpi.png"
+          "root": "./agents-app"
         }
       ],
       [
@@ -100,11 +89,9 @@
       "./plugins/withNetworkSecurityConfig.js",
       "./plugins/withNoBackup.js",
       "./plugins/withWebViewPins.js",
-      "./plugins/withTermixWidgets.js",
       "./plugins/withLargeScreen.js",
       "./plugins/withGradleMemory.js",
       "./plugins/withPodDeploymentTarget.js",
-      "./plugins/withNotificationIcon.js",
       "./plugins/withTermixSsh.js",
       "./plugins/withTermixTerminal.js",
       [
@@ -184,34 +171,10 @@
           "configureAndroidBackup": false
         }
       ],
-      "expo-web-browser",
       [
         "expo-sqlite",
         {
           "useSQLCipher": true
-        }
-      ],
-      "expo-background-task",
-      "expo-video",
-      [
-        "expo-sharing",
-        {
-          "ios": {
-            "enabled": true,
-            "extensionBundleIdentifier": "com.karmaa.termix.ShareExtension",
-            "appGroupId": "group.com.karmaa.termix",
-            "activationRule": {
-              "supportsText": true,
-              "supportsFileWithMaxCount": 20,
-              "supportsImageWithMaxCount": 20,
-              "supportsMovieWithMaxCount": 20
-            }
-          },
-          "android": {
-            "enabled": true,
-            "singleShareMimeTypes": ["*/*"],
-            "multipleShareMimeTypes": ["*/*"]
-          }
         }
       ],
       "expo-localization"
@@ -225,24 +188,7 @@
         "origin": false
       },
       "eas": {
-        "projectId": "cf86f530-ca4b-44bf-bb68-4d178b264910",
-        "build": {
-          "experimental": {
-            "ios": {
-              "appExtensions": [
-                {
-                  "targetName": "TermixWidgetsExtension",
-                  "bundleIdentifier": "com.karmaa.termix.widgets",
-                  "entitlements": {
-                    "com.apple.security.application-groups": [
-                      "group.com.karmaa.termix.widgets"
-                    ]
-                  }
-                }
-              ]
-            }
-          }
-        }
+        "projectId": "cf86f530-ca4b-44bf-bb68-4d178b264910"
       }
     },
     "assetBundlePatterns": ["assets/**/*"],

@@ -3,6 +3,7 @@
  * The shell and background work share this and differ only in how they
  * answer prompts.
  */
+import { routeFor } from "@/agents/routes";
 import { AppError } from "@/core/errors";
 import type { HostConnectRepository } from "@/core/data/types";
 import {
@@ -165,6 +166,7 @@ export async function openChain(
   overrides: LoginOverrides | null,
   h: ChainHandlers,
 ): Promise<Chain> {
+  const route = routeFor(host);
   const profile = host.id > 0 && repo ? await repo.profile(host.id) : null;
   const login = withTimeout(
     applyOverrides(resolveLogin(profile, host), overrides),
@@ -177,6 +179,30 @@ export async function openChain(
     const last = hops[hops.length - 1];
     const open = (l: ResolvedLogin) => {
       const prompts = promptsFor(l, null, h, repo);
+      if (route) {
+        // The authenticated map supplies the trust anchor for this exact peer.
+        // A missing route or key mismatch must never fall back to direct SSH.
+        return connect(
+          {
+            ...l.config,
+            proxies: [
+              {
+                kind: "socks5",
+                host: "127.0.0.1",
+                port: route.port,
+                username: "tsnet",
+                password: route.password,
+              },
+            ],
+          },
+          {
+            ...prompts,
+            verifyHostKey: async (key) =>
+              route.keys.includes(key.blobHex.toLowerCase()),
+          },
+          opts,
+        );
+      }
       return last
         ? last.connectVia(l.config, prompts, opts)
         : connect(l.config, prompts, opts);

@@ -25,7 +25,6 @@ import {
   type ThemeId,
   type UiColors,
 } from "@/constants/theme";
-import { republishWithPreferences } from "@/widgets";
 
 interface ThemeContextValue {
   /** User selection, may be "system". */
@@ -72,21 +71,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setTheme = useCallback((t: ThemeId) => {
     setThemeState(t);
-    // Widgets read the theme back from storage, so the write lands first.
-    AsyncStorage.setItem(STORAGE_KEYS.theme, t)
-      .then(() => republishWithPreferences())
-      .catch(() => {});
+    AsyncStorage.setItem(STORAGE_KEYS.theme, t).catch(() => {});
   }, []);
 
   const setAccent = useCallback((hex: string) => {
     if (!hexToRgbTriplet(hex)) return;
     setAccentState(hex);
-    // The widgets carry the accent in their snapshot, and republishing reads it
-    // back from storage, so the write has to land first. Without this the home
-    // screen keeps the old accent until the next Hosts refresh.
-    AsyncStorage.setItem(STORAGE_KEYS.accent, hex)
-      .then(() => republishWithPreferences())
-      .catch(() => {});
+    AsyncStorage.setItem(STORAGE_KEYS.accent, hex).catch(() => {});
   }, []);
 
   const resolvedTheme = resolveTheme(theme, systemScheme);

@@ -150,7 +150,20 @@
   },
   "expo": {
     "autolinking": {
-      "nativeModulesDir": "./modules"
+      "nativeModulesDir": "./modules",
+      "ios": {
+        "exclude": [
+          "expo-camera",
+          "expo-task-manager",
+          "expo-sharing",
+          "expo-web-browser",
+          "expo-document-picker",
+          "expo-video",
+          "expo-background-task",
+          "expo-notifications",
+          "termix-widgets"
+        ]
+      }
     }
   },
   "lint-staged": {

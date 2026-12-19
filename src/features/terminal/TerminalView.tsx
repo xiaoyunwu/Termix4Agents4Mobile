@@ -7,7 +7,8 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Linking, TouchableOpacity, View } from "react-native";
+import { systemLink } from "@/agents/systemLink";
+import { TouchableOpacity, View } from "react-native";
 import { ChevronDown } from "lucide-react-native";
 import {
   TerminalView as NativeTerminalView,
@@ -24,12 +25,7 @@ import { useUiColors } from "@/contexts/ThemeContext";
 import { useConfirm } from "@/ui/Confirm";
 import { showToast } from "@/utils/toast";
 import type { TerminalSettings } from "./settings";
-import {
-  OutputBatcher,
-  clipboardPrompt,
-  isOpenableLink,
-  linkPrompt,
-} from "./output";
+import { OutputBatcher, clipboardPrompt } from "./output";
 import { t } from "@/i18n";
 
 export interface ModifierState {
@@ -138,20 +134,8 @@ export const TerminalView = forwardRef<TerminalViewApi, Props>(
     );
 
     const handleLink = useCallback(
-      async (url: string) => {
-        if (!isOpenableLink(url)) {
-          showToast.warning(t("terminal.terminalView.onlyWebLinksCanOpen"));
-          return;
-        }
-        if (settings.linkPolicy !== "direct") {
-          const ok = await confirm(linkPrompt(url));
-          if (!ok) return;
-        }
-        Linking.openURL(url).catch(() =>
-          showToast.error(t("terminal.terminalView.couldNotOpenLink")),
-        );
-      },
-      [confirm, settings.linkPolicy],
+      (url: string) => systemLink(url, settings.linkPolicy),
+      [settings.linkPolicy],
     );
 
     const handleClipboard = useCallback(

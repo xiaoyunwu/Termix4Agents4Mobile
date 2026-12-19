@@ -11,7 +11,6 @@ import React, {
 import { AppState, AppStateStatus } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import { publishSignedOutSnapshot } from "@/widgets";
 import {
   accounts,
   accountLabel,
@@ -24,23 +23,9 @@ import {
   moveServerSecretsForBackground,
 } from "@/core/db/legacy-move";
 import type { AccountClient } from "@/core/api/AccountClient";
-import { refreshPluginLists } from "@/core/plugins/refresh";
 import { getLatestGitHubRelease, isNewerVersion } from "@/core/updates";
-import {
-  linkAccount,
-  sync,
-  SyncError,
-  thisDeviceHasData,
-  type LinkOutcome,
-} from "@/core/sync";
-import {
-  alreadySetUp,
-  markOnboardingDone,
-  onboardingDone,
-  shouldWelcome,
-} from "@/core/onboarding";
-import { APP_LOCK_ENABLED_KEY } from "@/contexts/AppLockContext";
-import { updateBackgroundSync } from "@/core/sync/background";
+import { linkAccount, sync, SyncError, type LinkOutcome } from "@/core/sync";
+import { markOnboardingDone } from "@/core/onboarding";
 
 interface Server {
   name: string;
@@ -157,7 +142,6 @@ async function upgradeLogins(): Promise<void> {
       // Tried again on the next start.
     }
   }
-  void updateBackgroundSync();
 }
 
 /** Asks the server who we are. False means the saved session is gone. */
@@ -249,7 +233,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         await moveLegacyData({ accountIds }).catch(() => {});
         await moveServerSecretsForBackground({ accountIds }).catch(() => {});
         sync.start();
-        void updateBackgroundSync();
 
         // Network checks run after the first screen shows.
         void checkShouldShowUpdateScreen().then(setShowUpdateScreen);
@@ -271,20 +254,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         } else {
           void upgradeLogins();
         }
-        // A brand new install gets the welcome screen, once.
-        const [done, hasLocalData, lockFlag] = await Promise.all([
-          onboardingDone(),
-          thisDeviceHasData(),
-          AsyncStorage.getItem(APP_LOCK_ENABLED_KEY),
-        ]);
-        const state = {
-          done,
-          hasServers: accounts.list().length > 1,
-          hasLocalData,
-          appLockOn: lockFlag === "true",
-        };
-        if (shouldWelcome(state)) setWelcomeVisible(true);
-        else if (alreadySetUp(state)) void markOnboardingDone();
       } catch {
         setAuthenticatedState(false);
       } finally {
@@ -339,21 +308,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     });
   }, [active.id]);
 
-  // 2.9+ servers: the plugin list needs a signed in user, so load it once
-  // auth is known.
-  useEffect(() => {
-    if (isAuthenticated) void accounts.activeClient()?.refreshServerApi();
-  }, [isAuthenticated, active.id]);
-
-  // Losing authentication (sign-out elsewhere, expired token, server change)
-  // must also empty the home-screen widgets - they would otherwise keep showing
-  // host names the user can no longer reach. This device has no sign in, so
-  // its widgets stay filled.
-  useEffect(() => {
-    if (isLoading || isAuthenticated || active.kind !== "server") return;
-    void publishSignedOutSnapshot();
-  }, [isAuthenticated, isLoading, active.kind]);
-
   const lastValidationTimeRef = useRef<number>(0);
   const validationInProgressRef = useRef<boolean>(false);
 
@@ -372,17 +326,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       validationInProgressRef.current = true;
       lastValidationTimeRef.current = now;
 
-      // Other linked servers' tabs and screens follow their plugins too.
-      void refreshPluginLists(accounts.active().id).catch(() => {});
-
       try {
         const client = accounts.activeClient();
         const userInfo = await client?.api.auth.getUserInfo();
         if (!userInfo?.username) {
           setAuthenticated(false);
-        } else {
-          // Plugins may have been turned on or off while we were away.
-          void client?.refreshEnabledPlugins();
         }
       } catch {
         // Network blips shouldn't log the user out; the 401 handler covers
@@ -411,7 +359,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       // The login becomes a long lived device session, so no repeated OTP.
       const outcome = await linkAccount(current.id);
       setAuthenticatedState(true);
-      void updateBackgroundSync();
       return outcome;
     } catch (error) {
       setAuthenticatedState(

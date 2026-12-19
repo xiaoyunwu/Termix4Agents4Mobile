@@ -1,17 +1,12 @@
 import type { AccountClient } from "@/core/api/AccountClient";
 import { clearSession } from "@/core/api/webSession";
 import { clearCachedUserId } from "@/utils/user";
-import { resetWidgets } from "@/widgets";
-import { forgetPushAccount } from "@/core/push/register";
 import { apiOf } from "./index";
 
 /**
- * Ends the session on the server and on this phone. Host names must not
- * linger on the home screen, so widgets are wiped too. The caller flips the
- * signed-in flag.
+ * Ends the session on the server and on this phone.
  */
 export async function signOutClient(client: AccountClient | null) {
-  if (client) await forgetPushAccount(client.accountId);
   try {
     await apiOf(client).auth.logoutUser();
   } catch {
@@ -19,7 +14,6 @@ export async function signOutClient(client: AccountClient | null) {
   }
   await clearSession(client);
   clearCachedUserId(client?.accountId);
-  await resetWidgets();
 }
 
 export async function changeServerPassword(
