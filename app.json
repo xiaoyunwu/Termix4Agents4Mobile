@@ -1,18 +1,17 @@
 {
   "expo": {
     "name": "Termix4Agents",
-    "slug": "termix",
+    "slug": "termix4agents",
     "version": "2.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "termix-mobile",
-    "githubUrl": "https://github.com/Termix-SSH/Mobile",
+    "scheme": "termix4agents",
+    "githubUrl": "https://github.com/xiaoyunwu/Termix4Agents4Mobile",
     "backgroundColor": "#141513",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "appleTeamId": "2CPC5YZYFN",
       "supportsTablet": true,
-      "bundleIdentifier": "com.karmaa.termix",
+      "bundleIdentifier": "com.xiaoyunwu.termix4agents",
       "entitlements": {},
       "icon": {
         "dark": "./assets/images/ios-dark.png",
@@ -21,7 +20,6 @@
       },
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
-        "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Use Face ID to unlock Termix.",
         "NSLocalNetworkUsageDescription": "Check if your hosts are online and wake them on your network.",
         "UIFileSharingEnabled": true,
@@ -186,12 +184,8 @@
     "extra": {
       "router": {
         "origin": false
-      },
-      "eas": {
-        "projectId": "cf86f530-ca4b-44bf-bb68-4d178b264910"
       }
     },
-    "assetBundlePatterns": ["assets/**/*"],
-    "owner": "termix"
+    "assetBundlePatterns": ["assets/**/*"]
   }
 }

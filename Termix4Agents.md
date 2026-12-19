@@ -34,3 +34,9 @@ A physical device requires your own signing team and bundle identifier. The Java
 6. Tap your name to change the terminal font and size. Hosts remains visible on screens at least 760 points wide. Check persistence across relaunch.
 
 From the desktop repository, `node --import tsx orca/mobile/test-tmux.mts` checks attachment and stale identities on an isolated tmux server.
+
+## TestFlight
+
+The fork defaults to `com.xiaoyunwu.termix4agents`. Confirm the registered bundle ID before creating an App Store Connect app. If necessary, set `IOS_BUNDLE_ID` before prebuilding. Set `APPLE_TEAM_ID` to your team and `IOS_BUILD_NUMBER` to a new build number for each upload. Keep signing keys and profiles outside the repository.
+
+On a Mac with the build prerequisites above, run `./tailnet/build-ios`, then `npx expo prebuild --platform ios`. Open `ios/Termix4Agents.xcworkspace` in Xcode. Check Signing & Capabilities, select your team and a generic iOS device, then use Product → Archive and distribute through App Store Connect. Complete the export compliance questions and assign a TestFlight group after processing. The unsigned CI check only compiles the device app.

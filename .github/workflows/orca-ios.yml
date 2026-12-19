@@ -1,0 +1,41 @@
+name: Termix4Agents iOS device build
+on:
+  push:
+    branches: [orca]
+    paths:
+      - ".github/workflows/orca-ios.yml"
+      - "tailnet/**"
+      - "app.config.js"
+      - "app.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      IOS_BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: ".nvmrc"
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
+        with:
+          xcode-version: "26"
+      - run: npm ci --ignore-scripts
+      - run: ./tailnet/build-ios
+      - run: npx expo prebuild --platform ios --clean
+      - name: Compile Release for iOS without signing or distribution
+        working-directory: ios
+        run: |
+          xcodebuild -workspace Termix4Agents.xcworkspace -scheme Termix4Agents \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath ../dd CODE_SIGNING_ALLOWED=NO build -quiet
+          test -x ../dd/Build/Products/Release-iphoneos/Termix4Agents.app/Termix4Agents

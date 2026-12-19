@@ -17,7 +17,15 @@ function withFirebase(config) {
 }
 
 // app.json is the config. TERMIX_FDROID=1 builds the F-Droid variant.
-module.exports = ({ config }) =>
-  process.env.TERMIX_FDROID === "1"
+module.exports = ({ config }) => {
+  const ios = { ...config.ios };
+  if (process.env.APPLE_TEAM_ID) ios.appleTeamId = process.env.APPLE_TEAM_ID;
+  if (process.env.IOS_BUNDLE_ID)
+    ios.bundleIdentifier = process.env.IOS_BUNDLE_ID;
+  if (process.env.IOS_BUILD_NUMBER)
+    ios.buildNumber = process.env.IOS_BUILD_NUMBER;
+  config = { ...config, ios };
+  return process.env.TERMIX_FDROID === "1"
     ? applyFdroid(config)
     : withFirebase(config);
+};
