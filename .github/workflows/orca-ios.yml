@@ -29,6 +29,10 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
           xcode-version: "26"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: tailnet/go.sum
       - run: npm ci --ignore-scripts
       - run: ./tailnet/build-ios
       - run: npx expo prebuild --platform ios --clean
@@ -37,5 +41,24 @@ jobs:
         run: |
           xcodebuild -workspace Termix4Agents.xcworkspace -scheme Termix4Agents \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath ../dd CODE_SIGNING_ALLOWED=NO build -quiet
-          test -x ../dd/Build/Products/Release-iphoneos/Termix4Agents.app/Termix4Agents
+            -derivedDataPath ../dd -archivePath "$PWD/../Termix4Agents.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO archive -quiet
+          cd ..
+          app=Termix4Agents.xcarchive/Products/Applications/Termix4Agents.app
+          test -x "$app/Termix4Agents"
+          test -s "$app/main.jsbundle"
+          lipo -verify_arch arm64 "$app/Termix4Agents"
+          python3 - "$app/Info.plist" <<'PY'
+          import plistlib,sys
+          with open(sys.argv[1], 'rb') as f:
+              info = plistlib.load(f)
+          assert {1,2}.issubset(info['UIDeviceFamily']), info['UIDeviceFamily']
+          print(info['CFBundleIdentifier'], info['CFBundleVersion'], info['UIDeviceFamily'])
+          PY
+          ditto -c -k --keepParent Termix4Agents.xcarchive Termix4Agents-unsigned.xcarchive.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Termix4Agents-unsigned-iOS
+          path: Termix4Agents-unsigned.xcarchive.zip
+          compression-level: 0
+          if-no-files-found: error
