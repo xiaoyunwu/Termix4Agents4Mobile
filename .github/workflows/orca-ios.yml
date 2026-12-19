@@ -47,7 +47,7 @@ jobs:
           app=Termix4Agents.xcarchive/Products/Applications/Termix4Agents.app
           test -x "$app/Termix4Agents"
           test -s "$app/main.jsbundle"
-          lipo -verify_arch arm64 "$app/Termix4Agents"
+          lipo "$app/Termix4Agents" -verify_arch arm64
           python3 - "$app/Info.plist" <<'PY'
           import plistlib,sys
           with open(sys.argv[1], 'rb') as f:
