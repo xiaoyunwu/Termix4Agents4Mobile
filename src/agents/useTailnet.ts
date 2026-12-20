@@ -3,8 +3,9 @@ import { AppState, Linking } from "react-native";
 import { readTailnet, addNetworkStateListener } from "./nativeTailnet";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SSHHost } from "@/types";
-import { discover, type Discovered } from "./routes";
+import { discover, userKey, type Usernames, type Discovered } from "./routes";
 
+const usersKey = "agents.hostUsers";
 const loginKey = "agents.linuxUser";
 export function useTailnet(saved: SSHHost[]) {
   const savedRef = useRef(saved);
@@ -14,6 +15,7 @@ export function useTailnet(saved: SSHHost[]) {
   const [state, setState] = useState("Starting");
   const [revision, setRevision] = useState(0);
   const [username, setUsername] = useState<string | null>(null);
+  const users = useRef<Usernames>({});
   const [connect, setConnect] = useState(0);
   const requested = useRef(false);
   const start = useCallback(() => {
@@ -25,9 +27,22 @@ export function useTailnet(saved: SSHHost[]) {
     setUsername(value);
   }, []);
   useEffect(() => {
-    void AsyncStorage.getItem(loginKey)
-      .then((value) => setUsername(value ?? ""))
+    void Promise.all([
+      AsyncStorage.getItem(loginKey),
+      AsyncStorage.getItem(usersKey),
+    ])
+      .then(([value, stored]) => {
+        if (stored) users.current = JSON.parse(stored) ?? {};
+        setUsername(value ?? "");
+      })
       .catch(() => setUsername(""));
+  }, []);
+  const saveHost = useCallback(async (key: string, value: string) => {
+    if (value && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}[$]?$/.test(value))
+      throw Error("Invalid SSH username");
+    users.current[key] = { ...users.current[key], override: value };
+    await AsyncStorage.setItem(usersKey, JSON.stringify(users.current));
+    setConnect((c) => c + 1);
   }, []);
   useEffect(() => {
     if (username === null) return;
@@ -49,7 +64,25 @@ export function useTailnet(saved: SSHHost[]) {
         if (cancelled) return;
         if (result.State === "Connected") {
           requested.current = false;
-          setHosts(discover(result, savedRef.current, username ?? ""));
+          let changed = false;
+          for (const peer of result.Peers ?? []) {
+            if (!peer.Own || !peer.Username) continue;
+            const key = userKey(result, peer);
+            if (users.current[key]?.remembered === peer.Username) continue;
+            users.current[key] = {
+              ...users.current[key],
+              remembered: peer.Username,
+            };
+            changed = true;
+          }
+          if (changed)
+            void AsyncStorage.setItem(
+              usersKey,
+              JSON.stringify(users.current),
+            ).catch(() => {});
+          setHosts(
+            discover(result, savedRef.current, username ?? "", users.current),
+          );
           setName(result.Display || result.Login || "");
           setRevision((n) => n + 1);
         } else {
@@ -103,5 +136,6 @@ export function useTailnet(saved: SSHHost[]) {
     start,
     username: username ?? "",
     save,
+    saveHost,
   };
 }

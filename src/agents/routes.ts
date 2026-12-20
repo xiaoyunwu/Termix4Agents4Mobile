@@ -8,11 +8,13 @@ export type Peer = {
   Online: boolean;
   Own: boolean;
   Keys: string[];
+  Username?: string;
 };
 export type Snapshot = {
   State: string;
   URL?: string;
   Login?: string;
+  Owner?: string;
   Display?: string;
   Peers?: Peer[] | null;
   Port?: number;
@@ -44,11 +46,23 @@ export function routeFor(host: TerminalHostConfig) {
   return route;
 }
 
-export type Discovered = SSHHost & { offline?: boolean; own?: boolean };
+export function userKey(snapshot: Snapshot, peer: Peer) {
+  return JSON.stringify([snapshot.Owner || snapshot.Login, peer.ID]);
+}
+export type Usernames = Record<
+  string,
+  { override?: string; remembered?: string }
+>;
+export type Discovered = SSHHost & {
+  userKey?: string;
+  offline?: boolean;
+  own?: boolean;
+};
 export function discover(
   snapshot: Snapshot,
   saved: SSHHost[],
   override: string,
+  users: Usernames = {},
 ): Discovered[] {
   const fresh = new Map<number, Route>();
   const result: Discovered[] = [];
@@ -61,10 +75,17 @@ export function discover(
           host.authType === "tailscale" &&
           host.port === 22,
       );
+      const key = userKey(snapshot, peer);
+      const entry = users[key];
       const username =
-        known?.username || override || snapshot.Login?.split("@")[0] || "";
+        entry?.override ||
+        known?.username ||
+        (peer.Own && (peer.Username || entry?.remembered)) ||
+        override ||
+        snapshot.Login?.split("@")[0] ||
+        "";
       const identity = JSON.stringify([
-        snapshot.Login,
+        key,
         peer.ID,
         peer.IP,
         username,
@@ -89,6 +110,7 @@ export function discover(
         username,
         offline: !peer.Online,
         own: peer.Own,
+        userKey: key,
         authType: "tailscale",
         connectFrom: "device",
         enableSsh: true,

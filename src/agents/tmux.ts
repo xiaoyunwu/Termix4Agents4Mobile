@@ -1,6 +1,8 @@
 const format = "#{uid}/#{pid}/#{start_time}/#{session_id}";
 const identity = /^\d+\/\d+\/\d+\/\$\d+$/;
-export const listSessions = `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" LC_ALL=C tmux -L default -N list-sessions -F '${format} #{session_name}'`;
+const tmux =
+  'ts_exe=$(readlink "/proc/$PPID/exe" 2>/dev/null || :); case "$ts_exe" in */resources/orca-tailscale/tailscaled) PATH="${ts_exe%/orca-tailscale/tailscaled}/orca-tools/bin:$PATH";; esac; PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin" LC_ALL=C exec tmux';
+export const listSessions = `${tmux} -L default -N list-sessions -F '${format} #{session_name}'`;
 
 export function sessions(output: string) {
   return output.split(/\r?\n/).flatMap((row) => {
@@ -28,5 +30,5 @@ export function attach(target: string) {
     `set-option -t ${session} 'status-format[0]' ' '`,
     `attach-session -t ${session}`,
   ].join(" ; ");
-  return `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" exec tmux -L default -N if-shell -F -t '${id}' '#{==:${format},${target}}' "${command}" 'display-message -p stale'`;
+  return `${tmux} -L default -N if-shell -F -t '${id}' '#{==:${format},${target}}' "${command}" 'display-message -p stale'`;
 }

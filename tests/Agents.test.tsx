@@ -5,7 +5,7 @@ import { attach, sessions } from "@/agents/tmux";
 import { TerminalCustomizationProvider } from "@/contexts/TerminalCustomizationContext";
 import { useWindowDimensions, Linking, Alert } from "react-native";
 
-import { discover, routeFor } from "@/agents/routes";
+import { discover, routeFor, userKey } from "@/agents/routes";
 import { toTerminalHostConfig } from "@/utils/hosts";
 
 import { openChain } from "@/core/transport/local/chain";
@@ -250,4 +250,37 @@ test("system link actions require a choice and preserve the destination", () => 
   expect(open).toHaveBeenCalledWith(url);
   open.mockRestore();
   alert.mockRestore();
+});
+
+test("same-account username discovery, memory and per-host override", () => {
+  const peer = { ...connected.Peers[0], Username: "autouser" };
+  const snapshot = { ...connected, Owner: "123", Peers: [peer] };
+  const key = userKey(snapshot, peer);
+  const remembered = { [key]: { remembered: "prioruser" } };
+  expect(discover(snapshot, [], "fallback", remembered)[0].username).toBe(
+    "autouser",
+  );
+  const offline = {
+    ...snapshot,
+    Peers: [{ ...peer, Username: "", Online: false }],
+  };
+  expect(discover(offline, [], "fallback", remembered)[0].username).toBe(
+    "prioruser",
+  );
+  expect(
+    discover({ ...offline, Owner: "456" }, [], "fallback", remembered)[0]
+      .username,
+  ).toBe("fallback");
+  expect(
+    discover(snapshot, [], "fallback", { [key]: { override: "manual" } })[0]
+      .username,
+  ).toBe("manual");
+  expect(
+    discover(
+      { ...snapshot, Peers: [{ ...peer, Own: false }] },
+      [],
+      "fallback",
+      remembered,
+    )[0].username,
+  ).toBe("fallback");
 });

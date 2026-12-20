@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   useWindowDimensions,
   Keyboard,
+  Alert,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -213,37 +214,77 @@ function Workspace() {
                     const Arrow = selected ? ChevronDown : ChevronRight;
                     return (
                       <View key={host.id} className="overflow-hidden">
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            expanded: selected,
-                            disabled: !!host.offline,
-                          }}
-                          accessibilityLabel={
-                            host.offline
-                              ? (host.name || host.ip) + ", offline"
-                              : undefined
-                          }
-                          disabled={host.offline}
-                          onPress={() =>
-                            setExpansion((old) => ({
-                              ...old,
-                              [host.id]: !selected,
-                            }))
-                          }
-                          className="flex-row items-center gap-3 p-4 active:bg-accent"
-                        >
-                          <Arrow size={18} color={ui.textMuted} />
-                          <Text
-                            numberOfLines={1}
-                            className="flex-1 text-base font-semibold"
-                            style={{
-                              color: host.offline ? ui.textMuted : ui.text,
+                        <View className="flex-row items-center">
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{
+                              expanded: selected,
+                              disabled: !!host.offline,
                             }}
+                            accessibilityLabel={
+                              host.offline
+                                ? (host.name || host.ip) + ", offline"
+                                : undefined
+                            }
+                            disabled={host.offline}
+                            onPress={() =>
+                              setExpansion((old) => ({
+                                ...old,
+                                [host.id]: !selected,
+                              }))
+                            }
+                            className="flex-1 flex-row items-center gap-3 p-4 active:bg-accent"
                           >
-                            {host.name || host.ip}
-                          </Text>
-                        </Pressable>
+                            <Arrow size={18} color={ui.textMuted} />
+                            <Text
+                              numberOfLines={1}
+                              className="flex-1 text-base font-semibold"
+                              style={{
+                                color: host.offline ? ui.textMuted : ui.text,
+                              }}
+                            >
+                              {host.name || host.ip}
+                            </Text>
+                          </Pressable>
+                          {host.userKey && (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                "SSH username for " + host.name
+                              }
+                              className="max-w-[40%] px-4 py-3"
+                              onPress={() =>
+                                Alert.prompt(
+                                  "SSH username",
+                                  "Leave blank for automatic discovery.",
+                                  [
+                                    { text: "Cancel", style: "cancel" },
+                                    {
+                                      text: "Save",
+                                      onPress: (value?: string) =>
+                                        void tailnet
+                                          .saveHost(
+                                            host.userKey!,
+                                            value?.trim() || "",
+                                          )
+                                          .catch(() =>
+                                            Alert.alert(
+                                              "Could not save SSH username",
+                                            ),
+                                          ),
+                                    },
+                                  ],
+                                  "plain-text",
+                                  host.username,
+                                )
+                              }
+                            >
+                              <Text className="text-muted-foreground">
+                                {host.username || "Automatic"}
+                              </Text>
+                            </Pressable>
+                          )}
+                        </View>
                         {selected && (
                           <SessionRows
                             host={host}

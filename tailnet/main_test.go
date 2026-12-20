@@ -1,7 +1,12 @@
 package main
 
 import (
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
+	"sync/atomic"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
@@ -52,5 +57,24 @@ func TestInventory(t *testing.T) {
 	st.BackendState = "NeedsLogin"
 	if len(inventory(st).Peers) != 0 {
 		t.Fatal("stale peers before login")
+	}
+}
+
+func TestOwnerLookup(t *testing.T) {
+	var calls atomic.Int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path != "/v0/termix-username" {
+			t.Error("unexpected path")
+		}
+		w.Header().Set("X-Termix-Username", "host-user")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer s.Close()
+	endpoint := s.URL + "/v0/termix-username"
+	peers := []peer{{Online: true, Own: true, endpoint: endpoint}, {Online: true, endpoint: endpoint}, {Own: true, endpoint: endpoint}}
+	discoverUsernames(context.Background(), peers, (&net.Dialer{}).DialContext)
+	if calls.Load() != 1 || peers[0].Username != "host-user" || peers[1].Username != "" || peers[2].Username != "" {
+		t.Fatal("unexpected username discovery")
 	}
 }
