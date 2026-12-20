@@ -4,6 +4,9 @@ on:
     branches: [orca]
     paths:
       - ".github/workflows/orca-ios.yml"
+      - "agents-app/**"
+      - "src/agents/**"
+      - "src/features/terminal/Terminal.tsx"
       - "tailnet/**"
       - "app.config.js"
       - "app.json"
