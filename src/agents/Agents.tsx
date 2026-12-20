@@ -15,7 +15,6 @@ import {
   ChevronRight,
   ChevronLeft,
   X,
-  Server,
   SquareTerminal,
 } from "lucide-react-native";
 import { useActiveAccount } from "@/core/accounts";
@@ -65,7 +64,9 @@ function SessionRows({
       })
       .then((result) => {
         if (controller.signal.aborted) return;
-        if (
+        if (result.code === 127) {
+          setRows([]);
+        } else if (
           result.code !== 0 &&
           !/no server running|No such file or directory|no sessions/.test(
             result.stderr,
@@ -91,10 +92,10 @@ function SessionRows({
         </Text>
       </Pressable>
     );
-  if (!rows?.length)
+  if (!rows)
     return (
       <Text className="py-4 pl-10 text-muted-foreground">
-        {rows ? "No running sessions" : "Loading sessions…"}
+        Loading sessions…
       </Text>
     );
   return rows.map((row) => (
@@ -170,13 +171,13 @@ function Workspace() {
                 style={settings ? { width: 288 } : { flex: 1 }}
                 className={settings ? "border-r border-border" : ""}
               >
-                <ScrollView contentContainerStyle={{ padding: 20 }}>
-                  <Text
-                    accessibilityRole="header"
-                    className="mb-5 text-3xl font-bold text-foreground"
-                  >
-                    Hosts
-                  </Text>
+                <Text
+                  accessibilityRole="header"
+                  className="border-b border-border px-5 py-3 text-lg font-semibold text-foreground"
+                >
+                  Termix4Agents
+                </Text>
+                <ScrollView contentContainerStyle={{ paddingVertical: 8 }}>
                   {tailnet.state !== "Connected" && (
                     <Pressable
                       accessibilityRole="button"
@@ -211,13 +212,18 @@ function Workspace() {
                         host.authType === "tailscale");
                     const Arrow = selected ? ChevronDown : ChevronRight;
                     return (
-                      <View
-                        key={host.id}
-                        className="mb-3 overflow-hidden rounded-2xl border border-border bg-card"
-                      >
+                      <View key={host.id} className="overflow-hidden">
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityState={{ expanded: selected }}
+                          accessibilityState={{
+                            expanded: selected,
+                            disabled: !!host.offline,
+                          }}
+                          accessibilityLabel={
+                            host.offline
+                              ? (host.name || host.ip) + ", offline"
+                              : undefined
+                          }
                           disabled={host.offline}
                           onPress={() =>
                             setExpansion((old) => ({
@@ -227,17 +233,16 @@ function Workspace() {
                           }
                           className="flex-row items-center gap-3 p-4 active:bg-accent"
                         >
-                          <Server size={20} color={ui.text} />
-                          <Text className="flex-1 text-lg font-semibold text-foreground">
+                          <Arrow size={18} color={ui.textMuted} />
+                          <Text
+                            numberOfLines={1}
+                            className="flex-1 text-base font-semibold"
+                            style={{
+                              color: host.offline ? ui.textMuted : ui.text,
+                            }}
+                          >
                             {host.name || host.ip}
                           </Text>
-                          {host.offline ? (
-                            <Text className="text-muted-foreground">
-                              Offline
-                            </Text>
-                          ) : (
-                            <Arrow size={20} color={ui.textMuted} />
-                          )}
                         </Pressable>
                         {selected && (
                           <SessionRows
@@ -292,9 +297,9 @@ function Workspace() {
               accessibilityRole="header"
               numberOfLines={1}
               ellipsizeMode="middle"
-              className="flex-1 text-center text-base font-semibold text-foreground"
+              className="flex-1 text-left text-base font-semibold text-foreground"
             >
-              Termix4Agents/{current.name}
+              {current.name}
             </Text>
             <Pressable
               accessibilityRole="button"

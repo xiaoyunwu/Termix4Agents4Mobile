@@ -1,4 +1,3 @@
-import { ClipboardBar } from "@/agents/ClipboardBar";
 import { attach } from "@/agents/tmux";
 import React, {
   useRef,
@@ -937,9 +936,6 @@ const TerminalComponent = forwardRef<TerminalHandle, TerminalProps>(
                     }
                     onClose={closeSearch}
                   />
-                ) : null}
-                {attachTarget && isVisible && isConnected && !isDialogOpen ? (
-                  <ClipboardBar terminal={nativeRef} />
                 ) : null}
                 {suggestionsOn && isVisible && isConnected ? (
                   <SuggestionStrip

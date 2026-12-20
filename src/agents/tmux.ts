@@ -21,5 +21,12 @@ export function sessions(output: string) {
 export function attach(target: string) {
   if (!identity.test(target)) throw Error("Invalid session identity");
   const id = target.split("/")[3];
-  return `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" exec tmux -L default -N if-shell -F -t '${id}' '#{==:${format},${target}}' "attach-session -t '\\${id}'" 'display-message -p stale'`;
+  const session = "'\\" + id + "'";
+  const command = [
+    `set-option -t ${session} status on`,
+    `set-option -t ${session} status-style default`,
+    `set-option -t ${session} 'status-format[0]' ' '`,
+    `attach-session -t ${session}`,
+  ].join(" ; ");
+  return `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" exec tmux -L default -N if-shell -F -t '${id}' '#{==:${format},${target}}' "${command}" 'display-message -p stale'`;
 }

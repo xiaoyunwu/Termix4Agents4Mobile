@@ -1,6 +1,17 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, act, waitFor } from "@testing-library/react-native";
 import Agents from "@/agents/Agents";
 import { attach, sessions } from "@/agents/tmux";
+
+import { TerminalCustomizationProvider } from "@/contexts/TerminalCustomizationContext";
+import { useWindowDimensions, Linking, Alert } from "react-native";
+
+import { discover, routeFor } from "@/agents/routes";
+import { toTerminalHostConfig } from "@/utils/hosts";
+
+import { openChain } from "@/core/transport/local/chain";
+
+import { setStringAsync } from "expo-clipboard";
+import { systemLink } from "@/agents/systemLink";
 
 const mockDisconnect = jest.fn();
 const mockRun = jest.fn().mockResolvedValue({
@@ -41,14 +52,14 @@ jest.mock("@/features/terminal/Terminal", () => ({
 
 test("Back keeps a single attachment and Close releases it", async () => {
   const page = await render(<Agents />);
-  expect(page.getByText("Hosts")).toBeTruthy();
+  expect(page.getByText("Termix4Agents")).toBeTruthy();
   expect(page.queryByRole("button", { name: /delete/i })).toBeNull();
   expect(page.queryByText("This computer")).toBeNull();
   await fireEvent.press(page.getByText("Linux"));
   const session = await page.findByText("coding");
   expect(page.queryByRole("button", { name: /delete/i })).toBeNull();
   await fireEvent.press(session);
-  expect(page.getByText("Termix4Agents/coding")).toBeTruthy();
+  expect(page.getByRole("header", { name: "coding" })).toBeTruthy();
   expect(page.queryByRole("button", { name: /delete/i })).toBeNull();
   await fireEvent.press(page.getByLabelText("Back to Hosts"));
   expect(mockDisconnect).not.toHaveBeenCalled();
@@ -56,7 +67,7 @@ test("Back keeps a single attachment and Close releases it", async () => {
   await fireEvent.press(page.getByLabelText("Close and detach"));
   expect(mockDisconnect).toHaveBeenCalledTimes(1);
   expect(mockDisconnect).toHaveBeenCalledWith("1000/42/101/$8");
-  expect(page.getByText("Hosts")).toBeTruthy();
+  expect(page.getByText("Termix4Agents")).toBeTruthy();
   expect(page.queryByRole("button", { name: /delete/i })).toBeNull();
   for (const [cmd] of mockRun.mock.calls)
     expect(cmd).toContain("-N list-sessions");
@@ -65,6 +76,7 @@ test("attach uses only the checked identity", () => {
   const [row] = sessions("malformed\n1000/42/101/$8 space in name\n");
   expect(row.name).toBe("space in name");
   expect(attach(row.target)).toContain("attach-session");
+  expect(attach(row.target)).toContain("status-format[0]");
   expect(attach(row.target)).not.toMatch(
     /new-session|kill-session|space in name/,
   );
@@ -72,29 +84,26 @@ test("attach uses only the checked identity", () => {
 });
 
 jest.mock("expo-clipboard", () => ({
-  isPasteButtonAvailable: true,
   setStringAsync: jest.fn().mockResolvedValue(true),
-  ClipboardPasteButton: require("react-native").Pressable,
 }));
-import { ClipboardBar } from "@/agents/ClipboardBar";
-
-test("copy uses the selection and explicit paste keeps the exact text", async () => {
-  const current = { copySelection: jest.fn(), paste: jest.fn() };
-  const page = await render(<ClipboardBar terminal={{ current }} />);
-  expect(current.paste).not.toHaveBeenCalled();
-  await fireEvent.press(page.getByLabelText("Copy selection"));
-  expect(current.copySelection).toHaveBeenCalledTimes(1);
-  const paste = page.getByLabelText("Paste");
-  await fireEvent.press(paste, {
-    type: "text",
-    text: "echo first\necho second",
-  });
-  await fireEvent.press(paste, { type: "image" });
-  expect(current.paste.mock.calls).toEqual([["echo first\necho second"]]);
-});
-
-import { TerminalCustomizationProvider } from "@/contexts/TerminalCustomizationContext";
-import { useWindowDimensions } from "react-native";
+test.each([0, 127])(
+  "empty host stays visible without a placeholder (exit %i)",
+  async (code) => {
+    mockRun.mockResolvedValueOnce({
+      code,
+      stdout: "",
+      stderr: code ? "tmux: not found" : "",
+    });
+    const page = await render(<Agents />);
+    await fireEvent.press(page.getByText("Linux"));
+    expect(page.getByText("Linux")).toBeTruthy();
+    expect(
+      page.queryByText(
+        /No running sessions|Couldn’t list sessions|Loading sessions/,
+      ),
+    ).toBeNull();
+  },
+);
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: jest.fn(() => ({ width: 390, height: 844, scale: 2, fontScale: 1 })),
@@ -112,7 +121,7 @@ test.each([390, 1024])(
     );
     await fireEvent.press(page.getByText("user"));
     expect(page.getByText("User settings")).toBeTruthy();
-    expect(!!page.queryByText("Hosts")).toBe(width >= 760);
+    expect(!!page.queryByText("Termix4Agents")).toBe(width >= 760);
     await fireEvent.press(page.getByText("Reset to defaults"));
     await fireEvent.press(page.getByLabelText("Increase font size"));
     expect(await page.findByText("15 pt")).toBeTruthy();
@@ -124,19 +133,14 @@ test.each([390, 1024])(
     if (width >= 760) {
       await fireEvent.press(page.getByText("Linux"));
       await fireEvent.press(await page.findByText("coding"));
-      expect(page.getByText("Termix4Agents/coding")).toBeTruthy();
+      expect(page.getByText("coding")).toBeTruthy();
     } else {
       await fireEvent.press(page.getByText("Back to Hosts"));
-      expect(page.getByText("Hosts")).toBeTruthy();
+      expect(page.getByText("Termix4Agents")).toBeTruthy();
     }
     expect(page.queryByText("User settings")).toBeNull();
   },
 );
-
-import { act, waitFor } from "@testing-library/react-native";
-import { Linking } from "react-native";
-import { discover, routeFor } from "@/agents/routes";
-import { toTerminalHostConfig } from "@/utils/hosts";
 
 const mockStatus = jest.fn().mockResolvedValue({ State: "Login" });
 let mockNetwork: (state: { isConnected: boolean }) => void;
@@ -175,7 +179,9 @@ test("explicit sign-in, automatic session discovery on network return and relaun
   mockStatus.mockResolvedValue(connected);
   await act(async () => mockNetwork({ isConnected: true }));
   await waitFor(() => expect(page.getAllByText("coding")).toHaveLength(2));
-  expect(page.getByText("Offline")).toBeTruthy();
+  expect(
+    page.getByLabelText("gamma, offline").props.accessibilityState.disabled,
+  ).toBe(true);
   expect(mockRun).toHaveBeenCalledTimes(2);
   await page.unmount();
   const again = await render(<Agents />);
@@ -196,8 +202,6 @@ test("routes are tied to the peer, Linux username and advertised host keys", () 
   );
   expect(() => routeFor(config)).toThrow();
 });
-
-import { openChain } from "@/core/transport/local/chain";
 const mockConnect = jest.fn();
 jest.mock("@/modules/termix-ssh", () => ({
   connect: (...args: unknown[]) => mockConnect(...args),
@@ -221,10 +225,6 @@ test("SSH uses the embedded proxy and accepts only an advertised host key", asyn
   expect(await prompts.verifyHostKey({ blobHex: "ABCD" })).toBe(true);
   expect(await prompts.verifyHostKey({ blobHex: "0000" })).toBe(false);
 });
-
-import { Alert } from "react-native";
-import { setStringAsync } from "expo-clipboard";
-import { systemLink } from "@/agents/systemLink";
 jest.mock("@/utils/toast", () => ({
   showToast: { warning: jest.fn(), error: jest.fn() },
 }));
