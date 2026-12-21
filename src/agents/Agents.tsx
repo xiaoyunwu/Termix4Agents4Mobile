@@ -315,6 +315,7 @@ function Workspace() {
             )}
             {settings && (
               <UserSettings
+                hosts={remote.filter((host) => !host.offline)}
                 username={tailnet.username}
                 save={tailnet.save}
                 back={() => setSettings(false)}

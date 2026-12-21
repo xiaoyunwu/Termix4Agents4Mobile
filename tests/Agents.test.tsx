@@ -131,7 +131,7 @@ test.each([390, 1024])(
       true,
     );
     if (width >= 760) {
-      await fireEvent.press(page.getByText("Linux"));
+      await fireEvent.press(page.getByRole("button", { name: "Linux" }));
       await fireEvent.press(await page.findByText("coding"));
       expect(page.getByText("coding")).toBeTruthy();
     } else {
@@ -283,4 +283,29 @@ test("same-account username discovery, memory and per-host override", () => {
       remembered,
     )[0].username,
   ).toBe("fallback");
+});
+
+test("OpenAI usage checks a selected host and refreshes the account type", async () => {
+  mockStatus.mockResolvedValue({ State: "Login" });
+  const page = await render(
+    <TerminalCustomizationProvider>
+      <Agents />
+    </TerminalCustomizationProvider>,
+  );
+  await fireEvent.press(page.getByText("user"));
+  expect(page.getByText("Usage")).toBeTruthy();
+  expect(page.getByText("OpenAI")).toBeTruthy();
+  const button = page.getByLabelText("Check OpenAI usage on Linux");
+  mockRun.mockResolvedValueOnce({
+    code: 0,
+    stdout: '{"kind":"member","percent":48}',
+  });
+  await fireEvent.press(button);
+  expect(await page.findByText("Membership · 48% used this week")).toBeTruthy();
+  mockRun.mockResolvedValueOnce({
+    code: 0,
+    stdout: '{"kind":"api","tokens":123}',
+  });
+  await fireEvent.press(button);
+  expect(await page.findByText("API · 123 tokens on this host")).toBeTruthy();
 });

@@ -40,3 +40,7 @@ From the desktop repository, `node --import tsx orca/mobile/test-tmux.mts` check
 The fork defaults to `com.xiaoyunwu.termix4agents`. Confirm the registered bundle ID before creating an App Store Connect app. If necessary, set `IOS_BUNDLE_ID` before prebuilding. Set `APPLE_TEAM_ID` to your team and `IOS_BUILD_NUMBER` to a new build number for each upload. Keep signing keys and profiles outside the repository.
 
 On a Mac with the build prerequisites above, run `./tailnet/build-ios`, then `npx expo prebuild --platform ios`. Open `ios/Termix4Agents.xcworkspace` in Xcode. Check Signing & Capabilities, select your team and a generic iOS device, then use Product → Archive and distribute through App Store Connect. Complete the export compliance questions and assign a TestFlight group after processing. The unsigned CI check only compiles the device app.
+
+### OpenAI usage
+
+In **User settings → Usage → OpenAI**, tap **Check** beside an online SSH host. The selected host needs Python 3 and a signed-in Codex CLI. The check runs as the SSH user and returns a usage summary. Membership shows the seven-day percentage used and the reset time when available. API mode counts recorded OpenAI tokens on that host across keys, excluding membership and older unattributed sessions. Tap **Refresh** for an updated reading.

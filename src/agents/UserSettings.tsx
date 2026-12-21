@@ -1,3 +1,5 @@
+import type { SSHHost } from "@/types";
+import { Usage } from "./Usage";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { ChevronLeft, Check, Minus, Plus } from "lucide-react-native";
 import { useUiColors } from "@/contexts/ThemeContext";
@@ -13,10 +15,12 @@ import { MOBILE_DEFAULT_TERMINAL_CONFIG as defaults } from "@/constants/terminal
 export function UserSettings({
   back,
   username,
+  hosts,
   save,
 }: {
   back: () => void;
   username: string;
+  hosts: SSHHost[];
   save: (name: string) => Promise<void>;
 }) {
   const ui = useUiColors();
@@ -52,6 +56,7 @@ export function UserSettings({
         className="mb-5 rounded-xl border border-border p-3 text-foreground"
         onEndEditing={(event) => void save(event.nativeEvent.text.trim())}
       />
+      <Usage hosts={hosts} />
       <Text className="mb-3 text-lg font-semibold text-foreground">
         Terminal
       </Text>
